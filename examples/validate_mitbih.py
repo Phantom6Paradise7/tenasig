@@ -10,11 +10,14 @@ Downloads records from PhysioNet on first run. To score local files instead
 
 Uses lead MLII (selected by name: it is channel 0 in every record except 114,
 where the channels are swapped) and the standard 150 ms matching window.
-Non-beat annotations are ignored.
+Non-beat annotations are ignored. Also prints how far each annotated beat is from
+the nearest detection, for normal (N), ventricular (V) and other beats.
 """
 
 import sys
+from collections import defaultdict
 
+import numpy as np
 import wfdb
 
 from tenasig import detect_r_peaks, match_beats
@@ -41,6 +44,7 @@ def _load(rec):
 
 
 total = {"tp": 0, "fp": 0, "fn": 0}
+errors = defaultdict(list)  # beat type -> placement error (ms) of the nearest detection
 print(f"{'rec':>4} {'beats':>6} {'TP':>6} {'FP':>5} {'FN':>5} {'Se':>7} {'PPV':>7}")
 for rec in RECORDS:
     record, ann = _load(rec)
@@ -49,6 +53,11 @@ for rec in RECORDS:
     x = record.p_signal[:, record.sig_name.index("MLII")]
     det = detect_r_peaks(x, fs, mains_freq=60)  # US recordings
     m = match_beats(det, ref, fs, tolerance=0.15)
+    for s, sym in zip(ann.sample, ann.symbol):
+        if sym in BEAT_SYMBOLS and det.size:
+            e = det[np.argmin(np.abs(det - s))] - s
+            if abs(e) <= 0.15 * fs:
+                errors["N" if sym == "N" else "V" if sym == "V" else "other"].append(1000 * e / fs)
     for k in total:
         total[k] += m[k]
     print(f"{rec:>4} {len(ref):6d} {m['tp']:6d} {m['fp']:5d} {m['fn']:5d} "
@@ -58,3 +67,12 @@ se = total["tp"] / (total["tp"] + total["fn"])
 ppv = total["tp"] / (total["tp"] + total["fp"])
 print(f"\nGross: Se {se:.4f}  PPV {ppv:.4f}")
 print(f"TP {total['tp']}, FP {total['fp']}, FN {total['fn']}")
+
+
+print("\nBeat placement: nearest detection within 150 ms of each annotated beat")
+print(f"{'type':>6} {'beats':>7} {'median':>8} {'p95':>8} {'>50 ms':>8}")
+for k in ("N", "V", "other"):
+    a = np.abs(errors[k])
+    if a.size:
+        print(f"{k:>6} {a.size:7d} {np.median(a):6.1f}ms {np.percentile(a, 95):6.1f}ms "
+              f"{100 * np.mean(a > 50):7.2f}%")
