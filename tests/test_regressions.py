@@ -162,3 +162,17 @@ def test_polarity_override():
 def test_bad_polarity_raises():
     with pytest.raises(ValueError):
         detect_r_peaks(np.zeros(1000), 360.0, polarity="up")
+
+
+def test_no_peak_width_warnings_on_ptbxl_fixtures():
+    # scipy's PeakPropertyWarning leaked out of the QRS width measurement when a
+    # candidate's maximum is on a slope rather than a peak. The search-back measures
+    # many more candidates, and 00057 lead III started to show it.
+    import warnings
+
+    for path in sorted(DATA_DIR.glob("ptbxl_*_lr.npz")):
+        sig, fs, leads = load_ptbxl(path.name[6:11])
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            for i in range(len(leads)):
+                detect_r_peaks(sig[:, i], fs, mains_freq=50)

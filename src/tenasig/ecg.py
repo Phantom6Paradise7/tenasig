@@ -12,6 +12,8 @@ deflection, with a search-back for missed beats.
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 from scipy import signal
 
@@ -123,7 +125,10 @@ def detect_r_peaks(
     def wave_width(i):
         lo = max(i - peak_half, 0)
         m = lo + int(np.argmax(abs_clean[lo : i + peak_half + 1]))
-        return signal.peak_widths(abs_clean, [m], rel_height=0.5)[0][0]
+        with warnings.catch_warnings():
+            # a maximum on a slope (not a local peak) has width 0; that is fine here
+            warnings.simplefilter("ignore", RuntimeWarning)  # scipy PeakPropertyWarning
+            return signal.peak_widths(abs_clean, [m], rel_height=0.5)[0][0]
 
     init = mwi[: int(2 * fs)]
     spki = init.max() / 3.0
