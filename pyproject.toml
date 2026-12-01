@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "tenasig"
 version = "0.4.0"
 description = "Simple, tested biosignal processing (ECG, HRV) for students and low-resource clinics"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Yeabsira" }]
 requires-python = ">=3.9"
 dependencies = ["numpy>=1.22", "scipy>=1.8"]
@@ -16,10 +17,16 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Education",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering :: Medical Science Apps.",
 ]
+
+[project.urls]
+Homepage = "https://github.com/yeab7505/tenasig"
+Source = "https://github.com/yeab7505/tenasig"
+Issues = "https://github.com/yeab7505/tenasig/issues"
+Changelog = "https://github.com/yeab7505/tenasig/blob/main/CHANGELOG.md"
+Validation = "https://github.com/yeab7505/tenasig/blob/main/VALIDATION.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=7", "ruff>=0.4"]

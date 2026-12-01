@@ -1,0 +1,3 @@
+include CHANGELOG.md VALIDATION.md ROADMAP.md CONTRIBUTING.md
+recursive-include tests *.py
+recursive-include tests/data *.npz *.md

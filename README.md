@@ -6,7 +6,7 @@
 
 `tenasig` is a small Python library for ECG work: cleaning signals, finding heartbeats and computing heart rate variability (HRV). It depends only on NumPy and SciPy. The code is short enough to read in an afternoon, and every function cites the method it implements.
 
-> **Status: alpha (v0.4).** Validated on all 44 non-paced MIT-BIH Arrhythmia records (lead MLII: sensitivity 98.59%, PPV 99.60%) and on all 21,799 PTB-XL records (every lead matches the 12-lead consensus beats in 61.26% of records; gross sensitivity 99.41%, PPV 99.08% across leads). Known weak spots: artefacts at the end of a recording, low-amplitude leads, frequent large PVCs, paced rhythms. See [VALIDATION.md](VALIDATION.md).
+> **Status: alpha (v0.4).** Validated on all 44 non-paced MIT-BIH Arrhythmia records (lead MLII: sensitivity 98.59%, PPV 99.60%) and on all 21,799 PTB-XL records (every lead matches the 12-lead consensus beats in 61.26% of records; gross sensitivity 99.41%, PPV 99.08% across leads). Known weak spots: artefacts at the end of a recording, low-amplitude leads, frequent large PVCs, paced rhythms. See [VALIDATION.md](https://github.com/yeab7505/tenasig/blob/main/VALIDATION.md).
 >
 > **Not a medical device.** Do not use it for diagnosis or treatment decisions.
 
@@ -22,9 +22,15 @@ Larger toolkits such as NeuroKit2 and BioSPPy are excellent. `tenasig` aims at a
 ## Install
 
 ```bash
-git clone https://github.com/<your-username>/tenasig.git
+pip install tenasig
+```
+
+For development (tests, linting, the validation scripts):
+
+```bash
+git clone https://github.com/yeab7505/tenasig.git
 cd tenasig
-pip install -e .
+pip install -e ".[dev,validation]"
 ```
 
 ## Quickstart
@@ -41,7 +47,7 @@ print(hrv_time(rr_intervals(peaks, fs)))
 # {'mean_rr': ..., 'mean_hr': ..., 'sdnn': ..., 'rmssd': ..., 'pnn50': ...}
 ```
 
-More in [`examples/`](examples/).
+More in [`examples/`](https://github.com/yeab7505/tenasig/tree/main/examples).
 
 ## What's inside
 
@@ -65,7 +71,7 @@ CI runs the tests on Python 3.9–3.13.
 
 ## Contributing
 
-Contributions are very welcome, especially from students. Check [ROADMAP.md](ROADMAP.md) for tasks marked **good first issue**, and read [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are very welcome, especially from students. Check [ROADMAP.md](https://github.com/yeab7505/tenasig/blob/main/ROADMAP.md) for tasks marked **good first issue**, and read [CONTRIBUTING.md](https://github.com/yeab7505/tenasig/blob/main/CONTRIBUTING.md).
 
 ## References
 
