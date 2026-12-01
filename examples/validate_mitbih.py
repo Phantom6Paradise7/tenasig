@@ -7,8 +7,10 @@ Downloads records from PhysioNet on first run. To score local files instead
 (e.g. the MIT-BIH record 100 shipped in wfdb-python's sample-data folder):
 
     python examples/validate_mitbih.py path/to/sample-data 100
- Uses lead MLII (channel 0)
-and the standard 150 ms matching window. Non-beat annotations are ignored.
+
+Uses lead MLII (selected by name: it is channel 0 in every record except 114,
+where the channels are swapped) and the standard 150 ms matching window.
+Non-beat annotations are ignored.
 """
 
 import sys
@@ -34,24 +36,23 @@ if len(sys.argv) > 2:
 def _load(rec):
     if LOCAL_DIR:
         path = f"{LOCAL_DIR}/{rec}"
-        return wfdb.rdrecord(path, channels=[0]), wfdb.rdann(path, "atr")
-    return (
-        wfdb.rdrecord(rec, pn_dir="mitdb", channels=[0]),
-        wfdb.rdann(rec, "atr", pn_dir="mitdb"),
-    )
+        return wfdb.rdrecord(path), wfdb.rdann(path, "atr")
+    return wfdb.rdrecord(rec, pn_dir="mitdb"), wfdb.rdann(rec, "atr", pn_dir="mitdb")
 
 
 total = {"tp": 0, "fp": 0, "fn": 0}
-print(f"{'rec':>4} {'Se':>7} {'PPV':>7}")
+print(f"{'rec':>4} {'beats':>6} {'TP':>6} {'FP':>5} {'FN':>5} {'Se':>7} {'PPV':>7}")
 for rec in RECORDS:
     record, ann = _load(rec)
     ref = [s for s, sym in zip(ann.sample, ann.symbol) if sym in BEAT_SYMBOLS]
     fs = record.fs
-    det = detect_r_peaks(record.p_signal[:, 0], fs, mains_freq=60)  # US recordings
+    x = record.p_signal[:, record.sig_name.index("MLII")]
+    det = detect_r_peaks(x, fs, mains_freq=60)  # US recordings
     m = match_beats(det, ref, fs, tolerance=0.15)
     for k in total:
         total[k] += m[k]
-    print(f"{rec:>4} {m['sensitivity']:7.4f} {m['ppv']:7.4f}")
+    print(f"{rec:>4} {len(ref):6d} {m['tp']:6d} {m['fp']:5d} {m['fn']:5d} "
+          f"{m['sensitivity']:7.4f} {m['ppv']:7.4f}")
 
 se = total["tp"] / (total["tp"] + total["fn"])
 ppv = total["tp"] / (total["tp"] + total["fp"])
