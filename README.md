@@ -6,7 +6,7 @@
 
 `tenasig` is a small Python library for ECG work: cleaning signals, finding heartbeats and computing heart rate variability (HRV). It depends only on NumPy and SciPy. The code is short enough to read in an afternoon, and every function cites the method it implements.
 
-> **Status: early alpha (v0.1).** Tested on synthetic signals and on MIT-BIH record 100 (Se 100%, PPV 100% on lead MLII; see [VALIDATION.md](VALIDATION.md)). Full 44-record MIT-BIH validation is the next milestone (see [ROADMAP.md](ROADMAP.md)).
+> **Status: early alpha (v0.1).** Tested on synthetic signals, on MIT-BIH record 100 (Se 100%, PPV 100% on lead MLII) and on all 12 leads of PTB-XL record 00001; see [VALIDATION.md](VALIDATION.md). Full 44-record MIT-BIH validation is the next milestone (see [ROADMAP.md](ROADMAP.md)).
 >
 > **Not a medical device.** Do not use it for diagnosis or treatment decisions.
 
@@ -48,7 +48,7 @@ More in [`examples/`](examples/).
 | Module | Functions | Method |
 |---|---|---|
 | `filters` | `bandpass`, `highpass`, `lowpass`, `notch`, `remove_baseline` | Zero-phase Butterworth / IIR notch |
-| `ecg` | `clean_ecg`, `detect_r_peaks` | Pan & Tompkins (1985) |
+| `ecg` | `clean_ecg`, `detect_r_peaks` | Pan & Tompkins (1985), with T-wave rejection and automatic lead polarity |
 | `hrv` | `rr_intervals`, `heart_rate`, `hrv_time` | Task Force ESC/NASPE (1996) |
 | `metrics` | `match_beats` | Beat matching (ANSI/AAMI EC57 style, 150 ms window) |
 | `synth` | `synthetic_ecg` | Gaussian-wave beats with known R peaks, for tests |

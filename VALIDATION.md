@@ -4,7 +4,7 @@
 
 Data: record 100 from the MIT-BIH Arrhythmia Database (Moody & Mark 2001, PhysioNet),
 30 min, 360 Hz, 2273 annotated beats (2239 N, 33 A, 1 V).
-Settings: `detect_r_peaks(x, 360, mains_freq=60)`, matching window 150 ms.
+Settings: `detect_r_peaks(x, 360, mains_freq=60)`, matching window 150 ms. Results are the same for v0.1 and v0.2.
 
 | Lead | Reference beats | Detected | TP | FP | FN | Sensitivity | PPV |
 |---|---|---|---|---|---|---|---|
@@ -31,3 +31,18 @@ pip install -e ".[validation]"
 git clone --depth 1 https://github.com/MIT-LCP/wfdb-python.git
 python examples/validate_mitbih.py wfdb-python/sample-data 100
 ```
+
+## PTB-XL, record 00001 (100 Hz, 12 leads, 10 s)
+
+PTB-XL has no beat-by-beat annotations, so the check is agreement across the 12 leads
+of the same heartbeats. Settings: `detect_r_peaks(x, 100, mains_freq=50)`.
+
+| Version | Leads with 11 beats | Problem |
+|---|---|---|
+| v0.1 | 11 of 12 | aVF: 21 beats (tall T waves counted as beats). III, aVR, V1: beat marked on a small positive bump instead of the negative QRS, up to ~50 ms off |
+| v0.2 | 12 of 12 | none: every lead marks the same 11 beats, within 20 ms of lead II (2 samples at 100 Hz) |
+
+This record is kept as a regression test in `tests/data/` (CC BY 4.0, see the README there).
+
+Source: Wagner P et al. PTB-XL, a large publicly available electrocardiography dataset.
+PhysioNet, https://doi.org/10.13026/kfzx-aw45.

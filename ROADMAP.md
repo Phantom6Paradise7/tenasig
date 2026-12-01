@@ -7,8 +7,9 @@ Each item below can become a GitHub issue. Items marked **good first issue** nee
 - [x] Validate on MIT-BIH record 100 (see `VALIDATION.md`)
 - [ ] Run `examples/validate_mitbih.py` on all 44 non-paced records and add the per-record table to `VALIDATION.md`
 - [ ] Pan-Tompkins **search-back**: if no beat appears within 1.66× the mean RR, look again with half the threshold
-- [ ] Use the T-wave discrimination rule from the original paper (slope test for peaks within 360 ms)
-- [ ] Handle **inverted leads**: detect polarity automatically, or add `polarity="auto"`
+- [x] T-wave rejection: Pan-Tompkins slope test plus a width test for low sampling rates (v0.2)
+- [x] Handle **inverted leads**: `polarity="auto"` (v0.2)
+- [ ] Run the detector over all 21,799 PTB-XL records and report cross-lead agreement
 - [ ] **good first issue:** add a `plot_ecg(ecg, fs, peaks)` helper (matplotlib as an optional dependency)
 - [ ] **good first issue:** add tests for very short signals near the 2 s limit
 - [ ] **good first issue:** add docstring examples that run under `pytest --doctest-modules`

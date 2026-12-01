@@ -6,8 +6,8 @@ The detector follows the Pan-Tompkins pipeline:
     IEEE Trans Biomed Eng. 1985;32(3):230-236.
 
 band-pass (5-15 Hz) -> derivative -> squaring -> moving-window integration
--> adaptive threshold. Search-back for missed beats is not implemented yet
-(see ROADMAP.md).
+-> adaptive threshold with T-wave rejection -> refinement to the dominant QRS
+deflection. Search-back for missed beats is not implemented yet (see ROADMAP.md).
 """
 
 from __future__ import annotations
@@ -20,6 +20,12 @@ from .filters import _validate, bandpass, lowpass, notch, remove_baseline
 __all__ = ["clean_ecg", "detect_r_peaks"]
 
 _MIN_FS = 100.0
+
+# T-wave rejection, for candidates within 360 ms of the previous beat
+# (ratios are against the median of the last 8 accepted beats):
+_T_SLOPE = 0.5  # slope ratio below this -> T wave (Pan & Tompkins 1985)
+_T_SLOPE_WIDE = 0.75  # ... or slope ratio below this
+_T_WIDTH = 1.8  # ... together with a half-height width ratio above this
 
 
 def clean_ecg(x, fs: float, mains_freq: float | None = 50.0) -> np.ndarray:
@@ -42,8 +48,9 @@ def detect_r_peaks(
     fs: float,
     refractory: float = 0.2,
     mains_freq: float | None = 50.0,
+    polarity: str = "auto",
 ) -> np.ndarray:
-    """Detect R peaks in a single-lead ECG.
+    """Detect R peaks (QRS fiducial points) in a single-lead ECG.
 
     Parameters
     ----------
@@ -51,15 +58,26 @@ def detect_r_peaks(
     fs : sampling rate in Hz (at least 100 Hz).
     refractory : minimum time between beats in seconds (0.2 s = 300 bpm max).
     mains_freq : power-line frequency for cleaning (50 or 60), or None.
+    polarity : where to place each beat inside its QRS complex.
+        ``"auto"`` (default) uses the dominant QRS deflection of the lead:
+        the positive peak on upright leads, the negative peak on leads whose
+        QRS points down (often III, aVR, V1). ``"positive"`` always uses the
+        maximum, ``"negative"`` always the minimum.
 
     Returns
     -------
-    np.ndarray of int, sample indices of R peaks.
+    np.ndarray of int, sample indices of the detected beats.
 
     Notes
     -----
-    Assumes an upright (positive) R wave. Inverted leads are on the roadmap.
+    T-wave rejection extends Pan & Tompkins (1985). A candidate within 360 ms
+    of the previous beat is treated as a T wave if its maximum slope is under
+    half the typical QRS slope, or under 0.75 of it while also being more than
+    1.8 times as wide. The width test catches tall T waves at low sampling
+    rates (e.g. 100 Hz), where the slope test alone is not enough.
     """
+    if polarity not in ("auto", "positive", "negative"):
+        raise ValueError(f"polarity must be 'auto', 'positive' or 'negative', got {polarity!r}")
     x = _validate(x, fs)
     if fs < _MIN_FS:
         raise ValueError(f"fs must be at least {_MIN_FS} Hz, got {fs}")
@@ -80,26 +98,59 @@ def detect_r_peaks(
         return np.array([], dtype=int)
 
     # 3. Adaptive threshold (signal / noise peak running estimates)
+    #    with T-wave rejection, measured on the cleaned (0.5-40 Hz) signal.
+    cleaned = clean_ecg(x, fs, mains_freq=mains_freq)
+    abs_clean = np.abs(cleaned)
+    abs_slope = np.abs(np.gradient(cleaned))
+    slope_half = max(int(round(0.075 * fs)), 1)
+    peak_half = int(round(0.1 * fs))
+    t_wave_window = int(round(0.36 * fs))
+
+    def max_slope(i):
+        return abs_slope[max(i - slope_half, 0) : i + slope_half + 1].max()
+
+    def wave_width(i):
+        lo = max(i - peak_half, 0)
+        m = lo + int(np.argmax(abs_clean[lo : i + peak_half + 1]))
+        return signal.peak_widths(abs_clean, [m], rel_height=0.5)[0][0]
+
     init = mwi[: int(2 * fs)]
     spki = init.max() / 3.0
     npki = init.mean() / 2.0
     threshold = npki + 0.25 * (spki - npki)
-    qrs = []
+    qrs, slopes, widths = [], [], []
     for p in candidates:
-        if mwi[p] > threshold:
+        is_beat = mwi[p] > threshold
+        slope = width = None
+        if is_beat and qrs and p - qrs[-1] < t_wave_window:
+            slope, width = max_slope(p), wave_width(p)
+            slope_ratio = slope / np.median(slopes[-8:])
+            width_ratio = width / max(np.median(widths[-8:]), 1.0)
+            if slope_ratio < _T_SLOPE or (
+                slope_ratio < _T_SLOPE_WIDE and width_ratio > _T_WIDTH
+            ):
+                is_beat = False  # T wave
+        if is_beat:
             qrs.append(p)
+            slopes.append(slope if slope is not None else max_slope(p))
+            widths.append(width if width is not None else wave_width(p))
             spki = 0.125 * mwi[p] + 0.875 * spki
         else:
             npki = 0.125 * mwi[p] + 0.875 * npki
         threshold = npki + 0.25 * (spki - npki)
 
-    # 4. Refine each detection to the R-wave maximum in the cleaned signal
-    cleaned = clean_ecg(x, fs, mains_freq=mains_freq)
-    half = int(round(0.1 * fs))
-    r_peaks = []
-    for p in qrs:
-        lo, hi = max(p - half, 0), min(p + half + 1, x.size)
-        r_peaks.append(lo + int(np.argmax(cleaned[lo:hi])))
+    if not qrs:
+        return np.array([], dtype=int)
+
+    # 4. Refine each detection to the QRS peak in the cleaned signal
+    windows = [(max(p - peak_half, 0), min(p + peak_half + 1, x.size)) for p in qrs]
+    if polarity == "auto":
+        pos = np.median([cleaned[lo:hi].max() for lo, hi in windows])
+        neg = np.median([-cleaned[lo:hi].min() for lo, hi in windows])
+        polarity = "negative" if neg > pos else "positive"
+    sign = 1.0 if polarity == "positive" else -1.0
+    oriented = sign * cleaned
+    r_peaks = [lo + int(np.argmax(oriented[lo:hi])) for lo, hi in windows]
 
     r_peaks = np.unique(np.asarray(r_peaks, dtype=int))
     # Refinement can pull two detections onto nearby samples; keep the stronger.
@@ -107,7 +158,7 @@ def detect_r_peaks(
         keep = [r_peaks[0]]
         for r in r_peaks[1:]:
             if r - keep[-1] < distance:
-                if cleaned[r] > cleaned[keep[-1]]:
+                if oriented[r] > oriented[keep[-1]]:
                     keep[-1] = r
             else:
                 keep.append(r)

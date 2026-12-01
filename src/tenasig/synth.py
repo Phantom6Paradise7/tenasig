@@ -30,6 +30,7 @@ def synthetic_ecg(
     baseline_wander: float = 0.0,
     powerline: float = 0.0,
     mains_freq: float = 50.0,
+    t_amplitude: float = 0.30,
     seed: int | None = None,
 ):
     """Generate a synthetic ECG.
@@ -43,6 +44,8 @@ def synthetic_ecg(
     noise : standard deviation of white noise in mV.
     baseline_wander : amplitude (mV) of a 0.3 Hz baseline drift.
     powerline : amplitude (mV) of mains interference at ``mains_freq``.
+    t_amplitude : T-wave height in mV (R wave is 1 mV). Raise it to test
+        T-wave rejection.
     seed : random seed for reproducibility.
 
     Returns
@@ -71,7 +74,9 @@ def synthetic_ecg(
         c = int(round(b * fs))
         lo, hi = max(c - half, 0), min(c + half, n)
         tt = t[lo:hi]
-        for off, amp, width in _WAVES:
+        for k, (off, amp, width) in enumerate(_WAVES):
+            if k == 4:
+                amp = t_amplitude
             ecg[lo:hi] += amp * np.exp(-((tt - b - off) ** 2) / (2 * width**2))
 
     if baseline_wander:
