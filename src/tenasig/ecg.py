@@ -79,6 +79,9 @@ def detect_r_peaks(
     pass then drops any detection that is both under half the record's median
     QRS slope and over 1.8 times its median width (this catches T waves at the
     start of a recording, before the running estimates have settled).
+
+    A beat whose peak would be the first or last sample is not reported: its
+    true peak is outside the recording (or it is an edge artifact).
     """
     if polarity not in ("auto", "positive", "negative"):
         raise ValueError(f"polarity must be 'auto', 'positive' or 'negative', got {polarity!r}")
@@ -179,4 +182,8 @@ def detect_r_peaks(
             else:
                 keep.append(r)
         r_peaks = np.asarray(keep, dtype=int)
-    return r_peaks
+    # 5. A beat must peak inside the recording. If the maximum is the first or
+    #    last sample, it is a filter edge transient, baseline drift, or a QRS cut
+    #    off by the end of the recording whose true peak lies outside it. Same
+    #    convention as scipy.signal.find_peaks, which never returns the end samples.
+    return r_peaks[(r_peaks > 0) & (r_peaks < x.size - 1)]

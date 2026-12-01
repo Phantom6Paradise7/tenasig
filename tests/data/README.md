@@ -1,7 +1,7 @@
 # Test data
 
-`ptbxl_0000N_lr.npz` (N = 1 to 6): PTB-XL records 00001 to 00006, 100 Hz version,
-12 leads, 10 s each.
+`ptbxl_NNNNN_lr.npz`: PTB-XL records, 100 Hz version, 12 leads, 10 s each.
+Records 00001 to 00006, plus records found during the full PTB-XL run (listed below).
 
 Arrays: `signal` (1000 × 12, mV, float32), `fs` (100), `leads` (lead names).
 Converted from the WFDB `.dat` files (16-bit, 1000 units per mV); values otherwise unchanged.
@@ -17,3 +17,11 @@ inverted leads. On record 00006, lead aVL has T waves as tall as its QRS and of
 opposite sign; an earlier v0.2 draft counted two of them (one belonging to a beat
 cut off at the start of the recording). `tests/test_regressions.py` keeps all
 these fixed.
+
+Records added after the full PTB-XL run (v0.2.1, all 21,799 records):
+
+| Record | Why it's here |
+|---|---|
+| 00067 | QRS cut off by the end of the recording: six leads reported it on the last sample, six did not |
+| 01530 | Filter edge transient at the start reported as a beat on sample 0 (4 leads) |
+| 01394 | Baseline ramp at the end reported as a beat on the last sample (5 leads) |

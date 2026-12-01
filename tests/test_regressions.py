@@ -70,6 +70,37 @@ def test_ptbxl_inverted_leads_mark_the_negative_qrs(ptbxl, lead):
     assert np.all(x[p] - np.median(x) < -0.1)
 
 
+# Found on the full PTB-XL run (v0.2.1): beats reported on the first or last sample.
+# 00067: a QRS cut off by the end of the recording, reported at sample 999 by six
+#        leads and not at all by the other six.
+# 01530: filter edge transient at the start, reported as a beat at sample 0 (4 leads).
+# 01394: baseline ramp at the end, reported as a beat at sample 999 (5 leads).
+PTBXL_EDGE = {"00067": 10, "01530": 11, "01394": 14}
+
+
+@pytest.mark.parametrize("rid", PTBXL_EDGE)
+def test_ptbxl_no_beat_on_first_or_last_sample(rid):
+    sig, fs, leads = load_ptbxl(rid)
+    peaks = {lead: detect_r_peaks(sig[:, i], fs, mains_freq=50) for i, lead in enumerate(leads)}
+    counts = {lead: p.size for lead, p in peaks.items()}
+    assert set(counts.values()) == {PTBXL_EDGE[rid]}, counts
+    ref = peaks["II"]
+    for lead, p in peaks.items():
+        assert p[0] > 0 and p[-1] < sig.shape[0] - 1, lead
+        assert np.max(np.abs(p - ref)) <= 0.06 * fs, lead
+
+
+@pytest.mark.parametrize("fs", [100.0, 250.0, 360.0])
+def test_never_reports_first_or_last_sample(fs):
+    ecg, ref = synthetic_ecg(duration=10, fs=fs, heart_rate=60, seed=7)
+    # cut the recording around the last R peak and around the first one
+    for k in range(-3, 4):
+        det = detect_r_peaks(ecg[: ref[-1] + k], fs)
+        assert det[-1] < ref[-1] + k - 1, k
+        det = detect_r_peaks(ecg[ref[0] + k :], fs)
+        assert det[0] > 0, k
+
+
 @pytest.mark.parametrize("fs", [100.0, 250.0, 360.0])
 @pytest.mark.parametrize("hr", [50.0, 75.0, 110.0])
 @pytest.mark.parametrize("t_amp", [1.0, 1.5])
