@@ -1,0 +1,39 @@
+"""Score the R-peak detector on the MIT-BIH Arrhythmia Database (PhysioNet).
+
+    pip install -e ".[validation]"
+    python examples/validate_mitbih.py
+
+Downloads records from PhysioNet on first run. Uses lead MLII (channel 0)
+and the standard 150 ms matching window. Non-beat annotations are ignored.
+"""
+
+import wfdb
+
+from tenasig import detect_r_peaks, match_beats
+
+RECORDS = [
+    "100", "101", "103", "105", "106", "108", "109", "111", "112", "113",
+    "114", "115", "116", "117", "118", "119", "121", "122", "123", "124",
+    "200", "201", "202", "203", "205", "207", "208", "209", "210", "212",
+    "213", "214", "215", "219", "220", "221", "222", "223", "228", "230",
+    "231", "232", "233", "234",
+]  # 48 records minus the 4 paced ones (102, 104, 107, 217)
+BEAT_SYMBOLS = set("NLRBAaJSVrFejnE/fQ?")
+
+total = {"tp": 0, "fp": 0, "fn": 0}
+print(f"{'rec':>4} {'Se':>7} {'PPV':>7}")
+for rec in RECORDS:
+    record = wfdb.rdrecord(rec, pn_dir="mitdb", channels=[0])
+    ann = wfdb.rdann(rec, "atr", pn_dir="mitdb")
+    ref = [s for s, sym in zip(ann.sample, ann.symbol) if sym in BEAT_SYMBOLS]
+    fs = record.fs
+    det = detect_r_peaks(record.p_signal[:, 0], fs, mains_freq=60)  # US recordings
+    m = match_beats(det, ref, fs, tolerance=0.15)
+    for k in total:
+        total[k] += m[k]
+    print(f"{rec:>4} {m['sensitivity']:7.4f} {m['ppv']:7.4f}")
+
+se = total["tp"] / (total["tp"] + total["fn"])
+ppv = total["tp"] / (total["tp"] + total["fp"])
+print(f"\nGross: Se {se:.4f}  PPV {ppv:.4f}")
+print(f"TP {total['tp']}, FP {total['fp']}, FN {total['fn']}")
