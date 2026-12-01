@@ -2,7 +2,7 @@
 
 Each item below can become a GitHub issue. Items marked **good first issue** need no deep signal-processing background.
 
-## v0.2–v0.3: validated ECG
+## Validated ECG (v0.2–v0.4)
 
 - [x] Validate on MIT-BIH record 100 (see `VALIDATION.md`)
 - [x] Run `examples/validate_mitbih.py` on all 44 non-paced records and add the per-record table to `VALIDATION.md` (v0.3)
@@ -12,20 +12,24 @@ Each item below can become a GitHub issue. Items marked **good first issue** nee
 - [x] Run the detector over all 21,799 PTB-XL records and report cross-lead agreement (v0.3)
 - [ ] **Giant-beat lockout:** one very large PVC lifts the threshold and the beats after it are missed (MIT-BIH 228: Se 56%; PTB-XL 00858 V3: 1 of 24 beats). Try Hamilton & Tompkins (1986) median peak levels with a proper learning period (a first attempt cost the first beat of many PTB-XL records)
 - [ ] **Low-amplitude leads:** T waves and noise counted on leads with a 0.1–0.2 mV QRS (often III, aVL)
-- [ ] **Wide QRS:** on bundle-branch-block beats, `polarity="auto"` can mark the initial spike on some leads and the broad deflection on others (PTB-XL 05547)
+- [x] Vote-consensus metric for PTB-XL (v0.4)
+- [x] PVCs removed as T waves, and marked beside the complex (PTB-XL 12305, v0.4)
+- [ ] **End-of-record artefacts:** the most common PTB-XL failure type (8,504 leads): a ramp or step in the last ~100 ms taken for a beat. Find out whether it is in the data or from the filters
+- [ ] **Landmark differences:** on paced and wide beats, leads mark different points of the same beat (e.g. PTB-XL 05547, paced: spike vs QRS, 140 ms). Decide which point to report, or report the QRS onset
+- [ ] PVC below the integrator threshold (PTB-XL 12305, leads I and V1 at 9.75 s)
 - [ ] False beats in ventricular flutter (MIT-BIH 207) and real pauses filled by the search-back
 - [ ] **good first issue:** add a `plot_ecg(ecg, fs, peaks)` helper (matplotlib as an optional dependency)
 - [ ] **good first issue:** add tests for very short signals near the 2 s limit
 - [ ] **good first issue:** add docstring examples that run under `pytest --doctest-modules`
 
-## v0.3: more HRV
+## More HRV
 
 - [ ] Ectopic / artefact RR correction (e.g. Malik rule, ±20% of the previous RR)
 - [ ] Frequency-domain HRV: LF, HF, LF/HF (Lomb-Scargle so no resampling is needed)
 - [ ] Poincaré metrics: SD1, SD2
 - [ ] **good first issue:** a `hrv_summary()` that returns a pandas DataFrame when pandas is installed
 
-## v0.4: more signals
+## More signals
 
 - [ ] PPG: peak detection and pulse rate
 - [ ] SpO2 from red/IR PPG (ratio-of-ratios, with a clear calibration warning)

@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.4.0
+
+Found on PTB-XL 12305 (sinus rhythm with two PVCs). See VALIDATION.md.
+
+- **PVCs removed as T waves.** The whole-record re-check dropped any detection
+  under half the median QRS slope and over 1.8 times its width. A PVC is wide and
+  gentle too, so it was removed (12305: II, V6, aVR; MIT-BIH 221 and 106 lost
+  hundreds of beats this way). The re-check now applies only to a detection that
+  could be a T wave or artefact: within 360 ms of the previous detection or the
+  start (Pan & Tompkins 1985), or one whose removal leaves no RR gap longer than
+  1.66 median RR. A PVC is usually followed by a compensatory pause, so it stays.
+- **PVCs marked beside the complex.** With `polarity="auto"` a beat whose
+  opposite deflection is more than twice as large is now marked there, instead
+  of on the lead's usual side. Beats cut off at a record end are not switched.
+  `polarity="positive"`/`"negative"` still force one side.
+- `validate_ptbxl.py`: new **vote-consensus metric** (a beat is real if 7 of 12
+  leads detect it within 150 ms; per-lead Se/PPV; timing spread reported
+  separately; failure type per lead; landmark-only records by SCP code). The old
+  count metric is kept for comparison. It scored paced record 05547 at 0/12 leads
+  although every lead finds every beat.
+- `validate_mitbih.py` reports beat placement by beat type (N, V, other).
+- New regression fixture: PTB-XL 12305.
+
+Known limitations: in 12305 leads I and V1 still miss the 9.75 s PVC (below the
+integrator threshold); an interpolated PVC (no pause) can still be removed; on
+some paced beats the per-beat switch moves a lead between the pacemaker spike and
+the QRS.
+
+Results: MIT-BIH (44 records, MLII) gross Se 98.03% → 98.59%, PPV 99.57% →
+99.60%; PVC beats marked more than 50 ms off 10.08% → 2.43%. PTB-XL (vote
+metric) records where every lead matches 60.73% → 61.26%, gross Se 99.36% →
+99.41%, PPV 99.09% → 99.08%.
+
 ## 0.3.0
 
 Found by the first run over all 21,799 PTB-XL records and all 44 MIT-BIH records
