@@ -6,7 +6,7 @@
 
 `tenasig` is a small Python library for ECG work: cleaning signals, finding heartbeats and computing heart rate variability (HRV). It depends only on NumPy and SciPy. The code is short enough to read in an afternoon, and every function cites the method it implements.
 
-> **Status: early alpha (v0.1).** Tested on synthetic signals, on MIT-BIH record 100 (Se 100%, PPV 100% on lead MLII) and on all 12 leads of PTB-XL record 00001; see [VALIDATION.md](VALIDATION.md). Full 44-record MIT-BIH validation is the next milestone (see [ROADMAP.md](ROADMAP.md)).
+> **Status: early alpha (v0.1).** Tested on synthetic signals, on MIT-BIH record 100 (Se 100%, PPV 100% on lead MLII) and on PTB-XL records 00001–00006 (all 72 leads agree on their beats); see [VALIDATION.md](VALIDATION.md). Full 44-record MIT-BIH validation is the next milestone (see [ROADMAP.md](ROADMAP.md)).
 >
 > **Not a medical device.** Do not use it for diagnosis or treatment decisions.
 

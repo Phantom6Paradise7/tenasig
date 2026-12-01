@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1
+
+- **T wave at the start of a recording counted as a beat.** Found on PTB-XL 00006, lead
+  aVL, where the T waves are as tall as the QRS and of opposite sign. The first
+  detection was the T wave of a beat cut off at the start, so the running T-wave check
+  had a bad reference. A second pass now re-checks every detection against the
+  record's median QRS slope and width (needs at least 4 detections).
+- Regression fixtures: PTB-XL records 00002 to 00006. All 72 leads of the 6 records
+  now agree on their beats.
+
 ## 0.2.0
 
 Fixed two bugs found on PTB-XL record 00001:

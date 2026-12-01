@@ -32,17 +32,35 @@ git clone --depth 1 https://github.com/MIT-LCP/wfdb-python.git
 python examples/validate_mitbih.py wfdb-python/sample-data 100
 ```
 
-## PTB-XL, record 00001 (100 Hz, 12 leads, 10 s)
+## PTB-XL, records 00001 to 00006 (100 Hz, 12 leads, 10 s each)
 
-PTB-XL has no beat-by-beat annotations, so the check is agreement across the 12 leads
-of the same heartbeats. Settings: `detect_r_peaks(x, 100, mains_freq=50)`.
+PTB-XL has no beat-by-beat annotations, so the check is whether all 12 leads of a
+record find the same heartbeats. Settings: `detect_r_peaks(x, 100, mains_freq=50)`.
 
-| Version | Leads with 11 beats | Problem |
-|---|---|---|
-| v0.1 | 11 of 12 | aVF: 21 beats (tall T waves counted as beats). III, aVR, V1: beat marked on a small positive bump instead of the negative QRS, up to ~50 ms off |
-| v0.2 | 12 of 12 | none: every lead marks the same 11 beats, within 20 ms of lead II (2 samples at 100 Hz) |
+| Record | Beats | Heart rate | Leads agreeing (v0.1) | Leads agreeing (v0.2.1) | Max spread vs lead II |
+|---|---|---|---|---|---|
+| 00001 | 11 | 64 bpm | 11/12 (aVF: T waves counted) | 12/12 | 20 ms |
+| 00002 | 8 | 47 bpm | not run | 12/12 | 30 ms |
+| 00003 | 11 | 64 bpm | not run | 12/12 | 20 ms |
+| 00004 | 13 | 75 bpm | not run | 12/12 | 30 ms |
+| 00005 | 11 | 66 bpm | not run | 12/12 | 10 ms |
+| 00006 | 13 | 83 bpm | 11/12 in v0.2.0 (aVL: 2 T waves counted) | 12/12 | 20 ms |
+| **Total** | | | | **72/72** | |
 
-This record is kept as a regression test in `tests/data/` (CC BY 4.0, see the README there).
+At 100 Hz one sample is 10 ms, so a 20–30 ms spread is 2–3 samples. Some of it is
+real: different leads see the QRS peak at slightly different times, and on leads where
+the QRS points down the beat is placed on the negative deflection.
+
+Bugs found here and fixed (see CHANGELOG.md):
+- v0.1, 00001 aVF: tall T waves counted as beats (21 instead of 11).
+- v0.1, 00001 III/aVR/V1: beat marked on a small positive bump instead of the negative QRS.
+- v0.2.0, 00006 aVL: tall, opposite-sign T waves; one belonged to a beat cut off at the
+  start of the recording, before the detector had a reference QRS.
+
+All six records are regression tests in `tests/data/` (CC BY 4.0, see the README there).
+
+**Caveat:** six records, all fairly clean sinus rhythm. The next step is to run all
+21,799 PTB-XL records (see ROADMAP.md).
 
 Source: Wagner P et al. PTB-XL, a large publicly available electrocardiography dataset.
 PhysioNet, https://doi.org/10.13026/kfzx-aw45.

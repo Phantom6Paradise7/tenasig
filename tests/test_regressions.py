@@ -7,13 +7,40 @@ import pytest
 
 from tenasig import detect_r_peaks, match_beats, synthetic_ecg
 
-DATA = Path(__file__).parent / "data" / "ptbxl_00001_lr.npz"
+DATA_DIR = Path(__file__).parent / "data"
+PTBXL_IDS = ["00001", "00002", "00003", "00004", "00005", "00006"]
+
+
+def load_ptbxl(rid):
+    d = np.load(DATA_DIR / f"ptbxl_{rid}_lr.npz")
+    return d["signal"].astype(float), float(d["fs"]), [str(x) for x in d["leads"]]
 
 
 @pytest.fixture(scope="module")
 def ptbxl():
-    d = np.load(DATA)
-    return d["signal"].astype(float), float(d["fs"]), [str(x) for x in d["leads"]]
+    return load_ptbxl("00001")
+
+
+# Expected beat counts, checked by eye against the plots.
+PTBXL_BEATS = {"00001": 11, "00002": 8, "00003": 11, "00004": 13, "00005": 11, "00006": 13}
+
+
+@pytest.mark.parametrize("rid", PTBXL_IDS)
+def test_ptbxl_every_lead_agrees(rid):
+    sig, fs, leads = load_ptbxl(rid)
+    peaks = {lead: detect_r_peaks(sig[:, i], fs, mains_freq=50) for i, lead in enumerate(leads)}
+    counts = {lead: p.size for lead, p in peaks.items()}
+    assert set(counts.values()) == {PTBXL_BEATS[rid]}, counts
+    ref = peaks["II"]
+    for lead, p in peaks.items():
+        assert np.max(np.abs(p - ref)) <= 0.04 * fs, lead
+
+
+def test_ptbxl_00006_avl_t_wave_at_record_start_not_counted():
+    sig, fs, leads = load_ptbxl("00006")
+    p = detect_r_peaks(sig[:, leads.index("AVL")], fs, mains_freq=50)
+    assert p.size == 13
+    assert p[0] > 0.5 * fs  # first real QRS is at 0.65 s; T wave at ~0.2 s
 
 
 def test_ptbxl_all_leads_find_same_11_beats(ptbxl):

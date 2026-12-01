@@ -26,6 +26,7 @@ _MIN_FS = 100.0
 _T_SLOPE = 0.5  # slope ratio below this -> T wave (Pan & Tompkins 1985)
 _T_SLOPE_WIDE = 0.75  # ... or slope ratio below this
 _T_WIDTH = 1.8  # ... together with a half-height width ratio above this
+_GLOBAL_MIN_BEATS = 4  # whole-record re-check needs at least this many detections
 
 
 def clean_ecg(x, fs: float, mains_freq: float | None = 50.0) -> np.ndarray:
@@ -74,7 +75,10 @@ def detect_r_peaks(
     of the previous beat is treated as a T wave if its maximum slope is under
     half the typical QRS slope, or under 0.75 of it while also being more than
     1.8 times as wide. The width test catches tall T waves at low sampling
-    rates (e.g. 100 Hz), where the slope test alone is not enough.
+    rates (e.g. 100 Hz), where the slope test alone is not enough. A second
+    pass then drops any detection that is both under half the record's median
+    QRS slope and over 1.8 times its median width (this catches T waves at the
+    start of a recording, before the running estimates have settled).
     """
     if polarity not in ("auto", "positive", "negative"):
         raise ValueError(f"polarity must be 'auto', 'positive' or 'negative', got {polarity!r}")
@@ -141,6 +145,18 @@ def detect_r_peaks(
 
     if not qrs:
         return np.array([], dtype=int)
+
+    # 3b. Second pass against the whole record. Early on, the running medians
+    #     rest on one or two beats (and the first detection may itself be the
+    #     T wave of a beat cut off at the start), so re-check every detection
+    #     against the median QRS of the record. Both conditions must hold.
+    if len(qrs) >= _GLOBAL_MIN_BEATS:
+        s_med, w_med = np.median(slopes), max(np.median(widths), 1.0)
+        qrs = [
+            p
+            for p, s_, w_ in zip(qrs, slopes, widths)
+            if not (s_ / s_med < _T_SLOPE and w_ / w_med > _T_WIDTH)
+        ]
 
     # 4. Refine each detection to the QRS peak in the cleaned signal
     windows = [(max(p - peak_half, 0), min(p + peak_half + 1, x.size)) for p in qrs]
