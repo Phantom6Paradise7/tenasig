@@ -28,4 +28,4 @@ Records added after the full PTB-XL run (v0.2.1, all 21,799 records):
 | 00039 | aVF missed one normal-looking beat; recovered by the search-back (v0.3) |
 | 00057 | Lead III: QRS amplitude swings beat to beat, only 6 of 11 beats found before the search-back (10 after) |
 | 00163 | Sinus arrhythmia; lead III missed one small beat; recovered by the search-back |
-| 12305 | Two PVCs: the whole-record re-check removed them as T waves in II, V6 and aVR; with one polarity per lead, the PVC was marked on a small bump beside it (v0.4) |
+| 12305 | Two PVCs: the whole-record re-check removed them as T waves in II, V6 and aVR, and with one polarity per lead they were marked on a small bump beside the PVC (fixed in v0.4) |

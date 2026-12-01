@@ -190,3 +190,35 @@ def test_ptbxl_12305_pvcs_not_removed_as_t_waves():
         assert np.min(np.abs(p - 4.6 * fs)) <= 0.15 * fs, lead
         if lead not in ("I", "V1"):
             assert np.min(np.abs(p - 9.75 * fs)) <= 0.15 * fs, lead
+
+
+def test_ptbxl_12305_pvcs_marked_on_their_own_deflection():
+    # v0.3.0 chose one polarity per lead, so in upright leads the inverted PVC was
+    # marked on a small bump beside it: the 4.6 s PVC spread over 140 ms across
+    # leads. Each beat may now use its opposite deflection if it is twice as large.
+    sig, fs, leads = load_ptbxl("12305")
+    for t in (4.6, 9.75):
+        marks = []
+        for i in range(len(leads)):
+            p = detect_r_peaks(sig[:, i], fs, mains_freq=50)
+            near = p[np.abs(p - t * fs) <= 0.15 * fs]
+            marks += near.tolist()
+        assert len(marks) >= 10 and max(marks) - min(marks) <= 0.05 * fs, (t, marks)
+
+
+@pytest.mark.parametrize("fs", [100.0, 250.0, 360.0])
+def test_inverted_pvc_in_upright_lead_marked_on_its_peak(fs):
+    ecg, ref = synthetic_ecg(duration=20, fs=fs, heart_rate=70, noise=0.01, seed=13)
+    t = np.arange(ecg.size) / fs
+    for k in (6, 14):  # two beats replaced by wide, inverted, 2x-amplitude PVCs
+        c = ref[k] / fs
+        ecg[np.abs(t - c) < 0.3] = 0.0
+        ecg += -2.0 * np.exp(-((t - c) ** 2) / (2 * 0.03**2))
+    det = detect_r_peaks(ecg, fs)
+    m = match_beats(det, ref, fs, tolerance=0.05)
+    assert m["fp"] == 0 and m["fn"] == 0, m
+    for k in (6, 14):
+        assert np.min(np.abs(det - ref[k])) <= max(1, int(0.01 * fs))
+    # forcing the polarity still marks the positive side
+    pos = detect_r_peaks(ecg, fs, polarity="positive")
+    assert np.min(np.abs(pos - ref[6])) > 0.05 * fs

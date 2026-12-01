@@ -29,6 +29,7 @@ _T_SLOPE = 0.5  # slope ratio below this -> T wave (Pan & Tompkins 1985)
 _T_SLOPE_WIDE = 0.75  # ... or slope ratio below this
 _T_WIDTH = 1.8  # ... together with a half-height width ratio above this
 _GLOBAL_MIN_BEATS = 4  # whole-record re-check needs at least this many detections
+_FLIP = 2.0  # polarity="auto": mark a beat on its opposite deflection if this much larger
 
 # Search-back for missed beats (Pan & Tompkins 1985), run over the whole record:
 _SB_RR = 1.66  # search a gap longer than this many median RR intervals
@@ -68,7 +69,9 @@ def detect_r_peaks(
     polarity : where to place each beat inside its QRS complex.
         ``"auto"`` (default) uses the dominant QRS deflection of the lead:
         the positive peak on upright leads, the negative peak on leads whose
-        QRS points down (often III, aVR, V1). ``"positive"`` always uses the
+        QRS points down (often III, aVR, V1). A beat whose opposite deflection
+        is more than twice as large (e.g. a PVC pointing the other way) is
+        marked on that deflection instead. ``"positive"`` always uses the
         maximum, ``"negative"`` always the minimum.
 
     Returns
@@ -200,27 +203,36 @@ def detect_r_peaks(
             qrs, candidates, x.size, distance, t_wave_window, max_slope, wave_width
         )
 
-    # 4. Refine each detection to the QRS peak in the cleaned signal
+    # 4. Refine each detection to the QRS peak in the cleaned signal: the lead's
+    #    dominant deflection (median over beats). With polarity="auto", a beat
+    #    whose opposite deflection is more than twice as large is marked there
+    #    instead: an ectopic beat (e.g. a PVC) can point the other way from the
+    #    lead's normal beats. Only beats whose whole window is inside the
+    #    recording are switched (a QRS cut off at an end cannot be judged).
     windows = [(max(p - peak_half, 0), min(p + peak_half + 1, x.size)) for p in qrs]
-    if polarity == "auto":
+    auto = polarity == "auto"
+    if auto:
         pos = np.median([cleaned[lo:hi].max() for lo, hi in windows])
         neg = np.median([-cleaned[lo:hi].min() for lo, hi in windows])
         polarity = "negative" if neg > pos else "positive"
-    sign = 1.0 if polarity == "positive" else -1.0
-    oriented = sign * cleaned
-    r_peaks = [lo + int(np.argmax(oriented[lo:hi])) for lo, hi in windows]
-
-    r_peaks = np.unique(np.asarray(r_peaks, dtype=int))
+    oriented = (1.0 if polarity == "positive" else -1.0) * cleaned
+    strength = {}  # beat sample -> size of the deflection it was placed on
+    for lo, hi in windows:
+        seg = oriented[lo:hi]
+        if auto and lo > 0 and hi < x.size and -seg.min() > _FLIP * max(seg.max(), 0.0):
+            r, size = lo + int(np.argmin(seg)), -seg.min()
+        else:
+            r, size = lo + int(np.argmax(seg)), seg.max()
+        strength[r] = max(size, strength.get(r, -np.inf))
     # Refinement can pull two detections onto nearby samples; keep the stronger.
-    if r_peaks.size > 1:
-        keep = [r_peaks[0]]
-        for r in r_peaks[1:]:
-            if r - keep[-1] < distance:
-                if oriented[r] > oriented[keep[-1]]:
-                    keep[-1] = r
-            else:
-                keep.append(r)
-        r_peaks = np.asarray(keep, dtype=int)
+    keep = []
+    for r in sorted(strength):
+        if keep and r - keep[-1] < distance:
+            if strength[r] > strength[keep[-1]]:
+                keep[-1] = r
+        else:
+            keep.append(r)
+    r_peaks = np.asarray(keep, dtype=int)
     # 5. A beat must peak inside the recording. If the maximum is the first or
     #    last sample, it is a filter edge transient, baseline drift, or a QRS cut
     #    off by the end of the recording whose true peak lies outside it. Same
