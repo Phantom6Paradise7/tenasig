@@ -176,3 +176,17 @@ def test_no_peak_width_warnings_on_ptbxl_fixtures():
             warnings.simplefilter("error")
             for i in range(len(leads)):
                 detect_r_peaks(sig[:, i], fs, mains_freq=50)
+
+
+# PTB-XL 12305: sinus rhythm with two PVCs, at about 4.6 s and 9.75 s.
+def test_ptbxl_12305_pvcs_not_removed_as_t_waves():
+    # v0.3.0 removed the PVCs in II, V6 (4.6 s) and aVR (9.75 s): the whole-record
+    # re-check took the wide, gentle PVC for a T wave. Leads I and V1 still miss
+    # the 9.75 s PVC: it never rises above the integrator threshold there.
+    sig, fs, leads = load_ptbxl("12305")
+    for i, lead in enumerate(leads):
+        p = detect_r_peaks(sig[:, i], fs, mains_freq=50)
+        assert p.size == (13 if lead in ("I", "V1") else 14), lead
+        assert np.min(np.abs(p - 4.6 * fs)) <= 0.15 * fs, lead
+        if lead not in ("I", "V1"):
+            assert np.min(np.abs(p - 9.75 * fs)) <= 0.15 * fs, lead

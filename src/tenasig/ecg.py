@@ -160,15 +160,32 @@ def detect_r_peaks(
 
     # 3b. Second pass against the whole record. Early on, the running medians
     #     rest on one or two beats (and the first detection may itself be the
-    #     T wave of a beat cut off at the start), so re-check every detection
-    #     against the median QRS of the record. Both conditions must hold.
+    #     T wave of a beat cut off at the start), so re-check detections against
+    #     the median QRS of the record: under half its slope and over 1.8 times
+    #     its width looks like a T wave. A wide, gentle complex can also be a
+    #     beat, though (a PVC), so only a detection that could be a T wave or an
+    #     artefact is checked:
+    #     - it is within 360 ms of the previous detection or of the start of the
+    #       recording (the Pan & Tompkins 1985 T-wave window), or
+    #     - removing it leaves an RR interval no longer than the search-back limit
+    #       (1.66 median RR), i.e. the rhythm does not need it. A PVC is usually
+    #       followed by a compensatory pause, so removing it would leave a gap.
+    #       The last detection is checked this way only if it is within one
+    #       refractory period of the end of the recording.
     if len(qrs) >= _GLOBAL_MIN_BEATS:
         s_med, w_med = np.median(slopes), max(np.median(widths), 1.0)
-        qrs = [
-            p
-            for p, s_, w_ in zip(qrs, slopes, widths)
-            if not (s_ / s_med < _T_SLOPE and w_ / w_med > _T_WIDTH)
-        ]
+        limit = _SB_RR * float(np.median(np.diff(qrs)))
+        keep = []
+        for i, (p, s_, w_) in enumerate(zip(qrs, slopes, widths)):
+            prev = qrs[i - 1] if i else 0
+            if i + 1 < len(qrs):
+                needed = qrs[i + 1] - prev > limit
+            else:
+                needed = x.size - 1 - p >= distance or x.size - 1 - prev > limit
+            may_be_t = p - prev < t_wave_window or not needed
+            if not (may_be_t and s_ / s_med < _T_SLOPE and w_ / w_med > _T_WIDTH):
+                keep.append(p)
+        qrs = keep
 
     # 3c. Search-back for missed beats (Pan & Tompkins 1985). A gap longer than
     #     1.66 median RR intervals most likely holds a beat that fell under the
