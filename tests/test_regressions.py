@@ -8,7 +8,7 @@ import pytest
 from tenasig import detect_r_peaks, match_beats, synthetic_ecg
 
 DATA_DIR = Path(__file__).parent / "data"
-PTBXL_IDS = ["00001", "00002", "00003", "00004", "00005", "00006"]
+PTBXL_IDS = ["00001", "00002", "00003", "00004", "00005", "00006", "00039", "00163"]
 
 
 def load_ptbxl(rid):
@@ -22,7 +22,11 @@ def ptbxl():
 
 
 # Expected beat counts, checked by eye against the plots.
-PTBXL_BEATS = {"00001": 11, "00002": 8, "00003": 11, "00004": 13, "00005": 11, "00006": 13}
+# 00039 (aVF) and 00163 (III) each lost one small beat before the search-back (v0.3).
+PTBXL_BEATS = {
+    "00001": 11, "00002": 8, "00003": 11, "00004": 13, "00005": 11, "00006": 13,
+    "00039": 14, "00163": 10,
+}
 
 
 @pytest.mark.parametrize("rid", PTBXL_IDS)
@@ -99,6 +103,31 @@ def test_never_reports_first_or_last_sample(fs):
         assert det[-1] < ref[-1] + k - 1, k
         det = detect_r_peaks(ecg[ref[0] + k :], fs)
         assert det[0] > 0, k
+
+
+def test_ptbxl_00057_iii_small_beats_found_by_search_back():
+    # Lead III: QRS amplitude swings beat to beat; before the search-back the
+    # detector found 6 of the 11 beats. It now finds 10 (the 11th, at 9.4 s, is
+    # still missed: the gap to the end of the recording is too short to search).
+    sig, fs, leads = load_ptbxl("00057")
+    ref = detect_r_peaks(sig[:, leads.index("II")], fs, mains_freq=50)
+    p = detect_r_peaks(sig[:, leads.index("III")], fs, mains_freq=50)
+    m = match_beats(p, ref, fs, tolerance=0.05)
+    assert ref.size == 11 and m["fp"] == 0 and m["tp"] >= 10, m
+
+
+@pytest.mark.parametrize("fs", [100.0, 250.0, 360.0])
+@pytest.mark.parametrize("scale", [0.35, 0.4])
+def test_search_back_finds_occasional_small_beats(fs, scale):
+    ecg, ref = synthetic_ecg(duration=30, fs=fs, heart_rate=70, noise=0.01, seed=11)
+    half = int(0.3 * fs)
+    for r in ref[2::4]:  # every 4th beat at 35-40 % amplitude
+        ecg[max(r - half, 0) : r + half] *= scale
+    det = detect_r_peaks(ecg, fs)
+    # the last second is left out: a gap at the very end is too short to search
+    keep = ref < ecg.size - fs
+    m = match_beats(det[det < ecg.size - fs], ref[keep], fs, tolerance=0.05)
+    assert m["fp"] == 0 and m["fn"] == 0, m
 
 
 @pytest.mark.parametrize("fs", [100.0, 250.0, 360.0])

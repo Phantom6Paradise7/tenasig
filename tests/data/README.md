@@ -25,3 +25,6 @@ Records added after the full PTB-XL run (v0.2.1, all 21,799 records):
 | 00067 | QRS cut off by the end of the recording: six leads reported it on the last sample, six did not |
 | 01530 | Filter edge transient at the start reported as a beat on sample 0 (4 leads) |
 | 01394 | Baseline ramp at the end reported as a beat on the last sample (5 leads) |
+| 00039 | aVF missed one normal-looking beat; recovered by the search-back (v0.3) |
+| 00057 | Lead III: QRS amplitude swings beat to beat, only 6 of 11 beats found before the search-back (10 after) |
+| 00163 | Sinus arrhythmia; lead III missed one small beat; recovered by the search-back |

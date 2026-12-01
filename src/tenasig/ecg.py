@@ -7,7 +7,7 @@ The detector follows the Pan-Tompkins pipeline:
 
 band-pass (5-15 Hz) -> derivative -> squaring -> moving-window integration
 -> adaptive threshold with T-wave rejection -> refinement to the dominant QRS
-deflection. Search-back for missed beats is not implemented yet (see ROADMAP.md).
+deflection, with a search-back for missed beats.
 """
 
 from __future__ import annotations
@@ -27,6 +27,10 @@ _T_SLOPE = 0.5  # slope ratio below this -> T wave (Pan & Tompkins 1985)
 _T_SLOPE_WIDE = 0.75  # ... or slope ratio below this
 _T_WIDTH = 1.8  # ... together with a half-height width ratio above this
 _GLOBAL_MIN_BEATS = 4  # whole-record re-check needs at least this many detections
+
+# Search-back for missed beats (Pan & Tompkins 1985), run over the whole record:
+_SB_RR = 1.66  # search a gap longer than this many median RR intervals
+_SB_SLOPE = 0.3  # ... for a candidate with at least this QRS slope ratio
 
 
 def clean_ecg(x, fs: float, mains_freq: float | None = 50.0) -> np.ndarray:
@@ -161,6 +165,19 @@ def detect_r_peaks(
             if not (s_ / s_med < _T_SLOPE and w_ / w_med > _T_WIDTH)
         ]
 
+    # 3c. Search-back for missed beats (Pan & Tompkins 1985). A gap longer than
+    #     1.66 median RR intervals most likely holds a beat that fell under the
+    #     threshold. At 100 Hz a narrow QRS has much of its energy above the
+    #     5-15 Hz band, so a small beat can sit at noise level in the MWI. The
+    #     candidate is therefore judged on the cleaned signal instead, like the
+    #     T-wave test: the steepest candidate in the gap is a beat if its slope is
+    #     at least 0.3 of the record's median QRS slope, it is no more than 1.8
+    #     times as wide, and it passes the T-wave test.
+    if len(qrs) >= _GLOBAL_MIN_BEATS:
+        qrs = _search_back(
+            qrs, candidates, x.size, distance, t_wave_window, max_slope, wave_width
+        )
+
     # 4. Refine each detection to the QRS peak in the cleaned signal
     windows = [(max(p - peak_half, 0), min(p + peak_half + 1, x.size)) for p in qrs]
     if polarity == "auto":
@@ -187,3 +204,38 @@ def detect_r_peaks(
     #    off by the end of the recording whose true peak lies outside it. Same
     #    convention as scipy.signal.find_peaks, which never returns the end samples.
     return r_peaks[(r_peaks > 0) & (r_peaks < x.size - 1)]
+
+
+def _search_back(qrs, candidates, n, distance, t_wave_window, max_slope, wave_width):
+    """Fill RR gaps longer than ``_SB_RR`` median RR intervals with the best QRS-like
+    candidate (see step 3c of ``detect_r_peaks``). The stretches before the first
+    beat and after the last are checked the same way."""
+    qrs = list(qrs)
+    limit = _SB_RR * float(np.median(np.diff(qrs)))
+    s_med = float(np.median([max_slope(p) for p in qrs]))
+    w_med = max(float(np.median([wave_width(p) for p in qrs])), 1.0)
+    # (start, end, start is a beat): the gaps between beats and at both ends
+    stack = [(0, qrs[0], False), (qrs[-1], n - 1, True)]
+    stack += [(a, b, True) for a, b in zip(qrs[:-1], qrs[1:])]
+    found = []
+    while stack:
+        a, b, after_beat = stack.pop()
+        if b - a <= limit:
+            continue
+        lo = np.searchsorted(candidates, a + distance if after_beat else a)
+        hi = np.searchsorted(candidates, b - distance, side="right")
+        best, best_slope = None, 0.0
+        for c in candidates[lo:hi]:
+            slope = max_slope(c)
+            sr, wr = slope / s_med, wave_width(c) / w_med
+            if sr < _SB_SLOPE or wr > _T_WIDTH or slope <= best_slope:
+                continue
+            if after_beat and c - a < t_wave_window and (
+                sr < _T_SLOPE or (sr < _T_SLOPE_WIDE and wr > _T_WIDTH)
+            ):
+                continue  # T wave of the beat before
+            best, best_slope = int(c), slope
+        if best is not None:
+            found.append(best)
+            stack += [(a, best, after_beat), (best, b, True)]
+    return sorted(qrs + found)
