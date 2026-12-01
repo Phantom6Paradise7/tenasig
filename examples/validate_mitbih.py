@@ -3,9 +3,15 @@
     pip install -e ".[validation]"
     python examples/validate_mitbih.py
 
-Downloads records from PhysioNet on first run. Uses lead MLII (channel 0)
+Downloads records from PhysioNet on first run. To score local files instead
+(e.g. the MIT-BIH record 100 shipped in wfdb-python's sample-data folder):
+
+    python examples/validate_mitbih.py path/to/sample-data 100
+ Uses lead MLII (channel 0)
 and the standard 150 ms matching window. Non-beat annotations are ignored.
 """
+
+import sys
 
 import wfdb
 
@@ -20,11 +26,25 @@ RECORDS = [
 ]  # 48 records minus the 4 paced ones (102, 104, 107, 217)
 BEAT_SYMBOLS = set("NLRBAaJSVrFejnE/fQ?")
 
+LOCAL_DIR = sys.argv[1] if len(sys.argv) > 1 else None
+if len(sys.argv) > 2:
+    RECORDS = sys.argv[2:]
+
+
+def _load(rec):
+    if LOCAL_DIR:
+        path = f"{LOCAL_DIR}/{rec}"
+        return wfdb.rdrecord(path, channels=[0]), wfdb.rdann(path, "atr")
+    return (
+        wfdb.rdrecord(rec, pn_dir="mitdb", channels=[0]),
+        wfdb.rdann(rec, "atr", pn_dir="mitdb"),
+    )
+
+
 total = {"tp": 0, "fp": 0, "fn": 0}
 print(f"{'rec':>4} {'Se':>7} {'PPV':>7}")
 for rec in RECORDS:
-    record = wfdb.rdrecord(rec, pn_dir="mitdb", channels=[0])
-    ann = wfdb.rdann(rec, "atr", pn_dir="mitdb")
+    record, ann = _load(rec)
     ref = [s for s, sym in zip(ann.sample, ann.symbol) if sym in BEAT_SYMBOLS]
     fs = record.fs
     det = detect_r_peaks(record.p_signal[:, 0], fs, mains_freq=60)  # US recordings

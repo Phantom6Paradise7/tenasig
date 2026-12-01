@@ -4,7 +4,8 @@ Each item below can become a GitHub issue. Items marked **good first issue** nee
 
 ## v0.2: validated ECG
 
-- [ ] Run `examples/validate_mitbih.py` and publish per-record Se/PPV in `VALIDATION.md`
+- [x] Validate on MIT-BIH record 100 (see `VALIDATION.md`)
+- [ ] Run `examples/validate_mitbih.py` on all 44 non-paced records and add the per-record table to `VALIDATION.md`
 - [ ] Pan-Tompkins **search-back**: if no beat appears within 1.66× the mean RR, look again with half the threshold
 - [ ] Use the T-wave discrimination rule from the original paper (slope test for peaks within 360 ms)
 - [ ] Handle **inverted leads**: detect polarity automatically, or add `polarity="auto"`
