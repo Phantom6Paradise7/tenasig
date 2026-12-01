@@ -6,7 +6,7 @@
 
 `tenasig` is a small Python library for ECG work: cleaning signals, finding heartbeats and computing heart rate variability (HRV). It depends only on NumPy and SciPy. The code is short enough to read in an afternoon, and every function cites the method it implements.
 
-> **Status: early alpha (v0.1).** Tested on synthetic signals, on MIT-BIH record 100 (Se 100%, PPV 100% on lead MLII) and on PTB-XL records 00001–00006 (all 72 leads agree on their beats); see [VALIDATION.md](VALIDATION.md). Full 44-record MIT-BIH validation is the next milestone (see [ROADMAP.md](ROADMAP.md)).
+> **Status: alpha (v0.3).** Validated on all 44 non-paced MIT-BIH Arrhythmia records (lead MLII: sensitivity 98.03%, PPV 99.57%) and on all 21,799 PTB-XL records (all 12 leads agree on their beats in 55.91% of records). Known weak spots: frequent large PVCs, low-amplitude leads, paced rhythms. See [VALIDATION.md](VALIDATION.md).
 >
 > **Not a medical device.** Do not use it for diagnosis or treatment decisions.
 
@@ -72,6 +72,7 @@ Contributions are very welcome, especially from students. Check [ROADMAP.md](ROA
 - Pan J, Tompkins WJ. A real-time QRS detection algorithm. *IEEE Trans Biomed Eng.* 1985;32(3):230–236.
 - Task Force of the ESC and NASPE. Heart rate variability: standards of measurement, physiological interpretation and clinical use. *Circulation.* 1996;93(5):1043–1065.
 - Moody GB, Mark RG. The impact of the MIT-BIH Arrhythmia Database. *IEEE Eng Med Biol.* 2001;20(3):45–50.
+- Wagner P, Strodthoff N, Bousseljot R, et al. PTB-XL, a large publicly available electrocardiography dataset. *Sci Data.* 2020;7:154.
 
 ## License
 

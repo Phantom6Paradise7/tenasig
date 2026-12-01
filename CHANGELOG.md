@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.3.0
+
+Found by the first run over all 21,799 PTB-XL records and all 44 MIT-BIH records
+(see VALIDATION.md for the full before/after numbers).
+
+- **Beats reported on the first or last sample.** Filter edge transients and
+  baseline ramps at the ends of a recording were reported as beats, and a QRS cut
+  off by the end of a recording was reported by some leads but not others
+  (PTB-XL 00067, 01530, 01394). A beat whose peak would be the first or last
+  sample is no longer reported.
+- **Search-back for missed beats** (Pan & Tompkins 1985). Small beats in an
+  otherwise regular rhythm were missed (PTB-XL 00057 lead III: 6 of 11 beats).
+  Any RR gap longer than 1.66 median RR intervals is searched again, and the
+  steepest QRS-like candidate in it is accepted. Candidates are judged on QRS
+  slope and width in the cleaned signal rather than on half the integrator
+  threshold, because at 100 Hz a narrow QRS can sit at noise level in the
+  5–15 Hz integrator. This can fill a real pause with a P wave or noise.
+- scipy's `PeakPropertyWarning` no longer leaks out of `detect_r_peaks`.
+- `examples/validate_mitbih.py` selects lead MLII by name (record 114 has its
+  channels swapped and was scored on V5) and prints TP/FP/FN per record.
+- New regression fixtures: PTB-XL 00039, 00057, 00067, 00163, 01394, 01530.
+
+Results: MIT-BIH (44 records, MLII) gross Se 96.95% → 98.03%, PPV 99.68% →
+99.57%. PTB-XL records where all 12 leads agree 51.77% → 55.91%.
+
 ## 0.2.1
 
 - **T wave at the start of a recording counted as a beat.** Found on PTB-XL 00006, lead
